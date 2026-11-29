@@ -1,0 +1,8 @@
+{
+  // Save every file automatically 1 s after the last edit. A notebook with no unsaved
+  // changes is reloaded by VS Code by itself when it changes on disk (e.g. after an edit by Claude).
+  "files.autoSave": "afterDelay",
+  "files.autoSaveDelay": 1000,
+  // Move notebook cells by dragging them from the left side of the cell
+  "notebook.dragAndDropEnabled": true
+}
