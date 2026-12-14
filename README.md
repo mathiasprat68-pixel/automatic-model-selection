@@ -8,14 +8,14 @@ Both methods replace the 100 predictors by a few components and regress the resp
 (maximum covariance with *y*). Both are coded by hand (SVD for PCR, PLS1 algorithm of the slides of G. Sanchez);
 scikit-learn is only used to check the results.
 
-The methods and the results are explained in the report, [`rapport/rapport_PLS_vs_PCR.pdf`](rapport/rapport_PLS_vs_PCR.pdf);
+The methods and the results are explained in the report, [`rapport_PLS_vs_PCR.pdf`](rapport_PLS_vs_PCR.pdf);
 the notebook contains the code.
 
 ## Contents
 
 | File | Description |
 |---|---|
-| `rapport/rapport_PLS_vs_PCR.pdf` | The report (5 pages): the methods, the protocol, the results and the comparison of PCR, PLS and OLS |
+| `rapport_PLS_vs_PCR.pdf` | The report (5 pages): the methods, the protocol, the results and the comparison of PCR, PLS and OLS |
 | `02_pcr_vs_pls_communities_crime_EN.ipynb` | The notebook: data cleaning, PCA, PCR and PLS for every number of components, choice of *k* by cross-validation, comparison with OLS on a test sample, coefficients |
 | `datas/communities.data` | The data (UCI *Communities and Crime*) |
 | `datas/communities.names` | Description of the data set and column names |
