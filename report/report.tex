@@ -1,0 +1,206 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,top=1.7cm,bottom=1.7cm,left=2.1cm,right=2.1cm,footskip=0.8cm]{geometry}
+\usepackage{amsmath}
+\usepackage{mathptmx}
+\usepackage[no-math]{fontspec}
+\setmainfont{TeX Gyre Termes}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[font=small,labelfont={bf,color=navy},textfont={color=navy}]{caption}
+\usepackage[colorlinks=true,urlcolor=navy,linkcolor=navy]{hyperref}
+\definecolor{navy}{HTML}{1F3A5F}
+\definecolor{pcr}{HTML}{1F77B4}
+\definecolor{pls}{HTML}{E07B00}
+\definecolor{rowgray}{HTML}{F3F3F3}
+\usepackage{colortbl}
+\usepackage{float}
+\newcommand{\twol}[1]{\begin{tabular}[c]{@{}c@{}}#1\end{tabular}}
+\titleformat{\section}{\color{navy}\bfseries\large}{\thesection.}{0.4em}{}
+\titlespacing*{\section}{0pt}{7pt}{3pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2.6pt}
+\setlist{nosep,leftmargin=1.4em}
+\captionsetup{skip=3pt,belowskip=0pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\linespread{1.0}
+\newcommand{\para}[1]{\textbf{#1}\ }
+
+\begin{document}
+
+\begin{center}
+{\color{navy}\bfseries\LARGE Partial Least Squares regression (PLS),\\[1pt]
+and how it differs from Principal Components Regression (PCR)}\\[4pt]
+{\color{navy}Automatic Model Selection Methods (AMSE) --- project report $\cdot$ December 2026\\
+Milan Goossens, Mathias Prat, Evans Tiouira Arcadias\\
+Code: \href{https://github.com/mathiasprat68-pixel/automatic-model-selection}{\underline{github.com/mathiasprat68-pixel/automatic-model-selection}}}
+\end{center}
+\vspace{-4pt}
+
+\section{The data}
+We use the \emph{Communities and Crime} data set (UCI Machine Learning Repository; Redmond \& Baveja, 2002). It combines the 1990 US census, a 1990 police survey and the 1995 FBI crime statistics for \textbf{1,994 communities} (cities and towns) in \textbf{46 states}. The response $y$ is the number of \textbf{violent crimes per inhabitant}. All variables were normalised to [0, 1] by the authors of the data set.
+
+We remove 5 columns that only identify a community (state, county, community code, name, fold number) and 22 police variables that are missing for 84\% of the communities; the single remaining missing value is replaced by the median. We keep $\boldsymbol{p = 100}$ \textbf{socio-economic predictors}: income, poverty, unemployment, family structure, housing, immigration, education, ethnic composition, etc. The state of each community is kept aside to split the data (Section 4).
+
+\section{Why use PCR or PLS here?}
+PCR and PLS are useful in three situations: (i) \textbf{multicollinearity}: the predictors are strongly correlated, which makes the OLS coefficients unstable; (ii) \textbf{high dimension}: many predictors, sometimes more than observations ($p > n$), in which case $X'X$ is not invertible and OLS cannot be computed; (iii) the wish to \textbf{reduce the information} to a few variables while keeping most of it.
+
+Our data are in case (i): with $n = 1{,}994$ and $p = 100$, OLS can be computed, but \textbf{127 pairs of predictors have a correlation above 0.8} in absolute value (the full correlation matrix is shown in the code). This redundancy also means that the information can be reduced: a PCA of the predictors (Figure~1) shows that the first component alone carries 25\% of their variance, and that \textbf{11 components out of 100 are enough to keep 80\% of it} (23 for 90\%).
+
+\begin{figure}[h]
+\centering\includegraphics[width=0.66\textwidth]{fig1.png}
+\caption{PCA of the 100 predictors (all 1,994 communities): share of their variance carried by each principal component and cumulative share.}
+\end{figure}
+
+When predictors say almost the same thing, OLS cannot separate their effects: a small change in the data can change the coefficients a lot, and even flip their sign, and predictions on new data get worse. Reducing the 100 predictors to a few well-chosen variables is the natural remedy.
+
+\section{The methods}
+\para{Common idea: dimension reduction.} PCR and PLS work in two steps:
+\begin{enumerate}
+\item \textbf{Build $\boldsymbol{k}$ new variables}, called \textbf{components} $z_1, \dots, z_k$, with $k$ much smaller than $p$. Each component is a weighted sum of the standardized predictors, $z = w_1x_1 + \dots + w_px_p = Xw$,\footnote{For PLS, the components after the first are built on the deflated predictors (Section 3.2), not on $X$ itself. They are still weighted sums of the original predictors, with weights $W(P'W)^{-1}$ instead of $W$.} and the components are uncorrelated with each other.
+\item \textbf{Regress $\boldsymbol{y}$ on these $\boldsymbol{k}$ components} by OLS. Only $k$ coefficients are estimated instead of $p$, so the fit is much more stable.
+\end{enumerate}
+The number of components $k$ is a tuning parameter (Section 4). With $k = p$, both methods give exactly OLS. \textbf{PCR and PLS differ on one point only: how the weights $\boldsymbol{w}$ are chosen.} An analogy: to summarise a 100-question survey by a few scores, PCR builds the scores that best describe how the respondents differ from each other; PLS builds the scores that best describe the differences that matter for the outcome to predict.
+
+\para{Back to the original predictors.} A predictor is not ``used up'' by one component: \textbf{each component uses all the predictors}, with different weights. Replacing each component by its formula gives back a model on the original predictors, where the coefficient of a predictor is the sum of its contributions to all the components. Example with two predictors and two components, $z_1 = 0.7x_1 + 0.7x_2$ and $z_2 = 0.7x_1 - 0.7x_2$: if the regression gives $\hat y = 2z_1 + 1z_2$, then $\hat y = (2{\times}0.7 + 1{\times}0.7)x_1 + (2{\times}0.7 - 1{\times}0.7)x_2 = 2.1x_1 + 0.7x_2$. PCR, PLS and OLS therefore all end up with one coefficient per predictor, on the same standardized predictors, and their coefficients can be compared directly (Section 6).
+
+\para{3.1 \textcolor{pcr}{PCR}: components that summarise the predictors.} PCR starts with a principal component analysis (PCA) of the predictors. The first component is the weighted sum with the \textbf{largest variance}:
+\[ w_1 = \underset{\lVert w\rVert = 1}{\arg\max}\ \operatorname{Var}(Xw) \]
+The second component has the largest variance among the directions uncorrelated with the first, and so on. The key point is that \textbf{$\boldsymbol{y}$ is not used to build the components}: the first step of PCR is \emph{unsupervised}. PCR therefore makes an implicit bet: the directions in which the predictors vary the most are also the ones related to $y$. Nothing guarantees it: if the information useful for $y$ lies in a direction where the predictors vary little, PCR only finds it in a late component, or misses it if $k$ is small (Section 5 shows this happening on our data).
+
+\para{3.2 \textcolor{pls}{PLS}: components that summarise the predictors \emph{and} point towards $\boldsymbol{y}$.} PLS builds its components with $y$ in view. The first component is the weighted sum with the \textbf{largest covariance with $\boldsymbol{y}$}:
+\[ w_1 = \underset{\lVert w\rVert = 1}{\arg\max}\ \operatorname{Cov}(Xw,\,y)^2 \;=\; \underset{\lVert w\rVert = 1}{\arg\max}\ \operatorname{Corr}(Xw,\,y)^2\cdot\operatorname{Var}(Xw)\cdot\operatorname{Var}(y) \]
+The second expression shows the compromise. OLS only looks at the correlation with $y$; PCR only looks at the variance of $X$; PLS wants a component that is \textbf{both} correlated with $y$ and carries a good part of the variation of the predictors. The solution is simple: the weight of each predictor is proportional to its covariance with $y$, so the predictors most related to $y$ get the largest weights.
+
+\emph{Algorithm (PLS1, slides of G. Sanchez), which we coded ourselves.} Start with the standardized predictors $X_0 = X$ and the centered response $y_0 = y$. For each new component $h = 1, \dots, k$:
+\begin{enumerate}
+\item \textbf{weights:} each predictor gets a weight proportional to its covariance with what remains of $y$ ($w_h = X'_{h-1}y_{h-1}$, scaled to length 1);
+\item \textbf{component:} the weighted sum of the predictors ($z_h = X_{h-1}w_h$);
+\item \textbf{regressions on the component:} the coefficient of $y$ on $z_h$ ($d_h = y'_{h-1}z_h / z'_hz_h$) and, for each predictor, how much of it the component explains ($p_h = X'_{h-1}z_h / z'_hz_h$);
+\item \textbf{deflation:} remove from the predictors and from $y$ what the component already explains ($X_h = X_{h-1} - z_hp'_h$, $y_h = y_{h-1} - d_hz_h$), and start again with what is left.
+\end{enumerate}
+Because what is already explained is removed, each new component brings new information (the components are uncorrelated). At the end, the coefficients on the original predictors are $\beta_{\text{PLS}} = W(P'W)^{-1}d$, where $W$, $P$ and $d$ collect the $w_h$, $p_h$ and $d_h$. Our code gives the same predictions as the \emph{PLSRegression} function of scikit-learn.
+
+\section{Protocol: train/test split by state and choice of \textit{k}}
+\para{Train/test split by state.} 36 states (1,291 communities) are used for training and 10 states (703 communities) for the test; the test states are used only once, for the final comparison. All the communities of a state are on the same side: communities of the same state share the same laws, police organisation and economy, so with a random split the model would already ``know'' the test states and the error would be too optimistic. The question we answer is realistic: how well do we predict crime in a state the model has never seen? The 10 test states are California, Georgia, Idaho, Minnesota, Missouri, New Jersey, North Carolina, North Dakota, Oklahoma and Oregon; California and New Jersey alone account for 70\% of the test communities.
+
+\para{Choice of $\boldsymbol{k}$ by cross-validation.} On the training sample only, the 36 states are divided into 5 folds. For every $k$ from 1 to 100, each fold is predicted by a model fitted on the 4 other folds; the chosen $k$ is the one with the smallest cross-validation mean squared error (CV MSE). Each method is then refitted on the whole training sample with its $k$, and predicts the test states. Standardization, centering and the median imputation are always learnt on the data used for fitting only.
+
+\begin{figure}[t]
+\centering\includegraphics[width=0.9\textwidth]{fig2.png}
+\caption{Cross-validation MSE on the training states (5 folds of states) for every number of components $k$. The dotted lines mark the $k$ chosen for each method; the dashed line is the error of a model that always predicts the mean of $y$.}
+\end{figure}
+
+\section{Prediction results}
+\para{Best $\boldsymbol{k}$} (Figure~2). Cross-validation chooses \textbf{4 components for PLS and 8 for PCR}: PLS reaches the same accuracy with half as many components. With few components PLS is clearly better: its error drops much faster, and with one component it predicts 44\% of the variance of crime in cross-validation, against 35\% for PCR. Beyond about 10 components, the two curves are flat and close to OLS ($k = 100$).
+
+\para{Why does PCR need 8 components?} On the training states, the 7th principal component carries only 3\% of the variance of $X$ but explains 7.5\% of the variance of crime, more than any of components 2 to 6 (at most 5.5\% each). It mainly opposes the \% of Black residents and of children born to never-married parents to the \% of White residents. PCR only reaches it at $k = 7$ or 8 (the two components have almost the same variance and swap places from one fold to another), which is why its CV error drops sharply there. This is exactly the risk described in Section 3.1; PLS, which looks at $y$, captures this information in its first components.
+
+\begin{table}[h]
+\centering\small
+\caption{Prediction errors. MSE = mean squared error (smaller is better); $R^2$ = share of the variance of crime predicted in the test states.}
+\begin{tabular}{lcccc}
+\toprule
+Model & \twol{Components\\$k$} & \twol{CV MSE\\(training)} & Test MSE & Test $R^2$\\
+\midrule
+OLS (all 100 predictors) & 100 & 0.0259 & 0.0217 & 0.59\\
+\rowcolor{rowgray} PCR & 8 & 0.0244 & 0.0194 & 0.63\\
+PLS & 4 & 0.0247 & \textbf{0.0179} & \textbf{0.66}\\
+\rowcolor{rowgray} Ridge (benchmark) & --- & 0.0246 & 0.0182 & 0.65\\
+Lasso (benchmark) & --- & \textbf{0.0238} & 0.0182 & 0.65\\
+\rowcolor{rowgray} Mean of $y$ (no model) & 0 & 0.0568 & 0.0534 & $-0.02^*$\\
+\bottomrule
+\end{tabular}\\[2pt]
+{\footnotesize\color{navy}The CV MSE is the error used to \emph{choose} $k$, (the smallest of 100 values), so it is slightly optimistic; the test MSE, computed on states never used before, is the honest estimate. $^*$ Slightly below 0 because the mean is computed on the training states, which differ a little from the test states.}
+\end{table}
+
+\para{Test sample} (Table~1). On the 10 test states, both methods predict better than OLS on the 100 predictors. PLS has the smallest test error, but its gap with PCR is small, and it is reversed in cross-validation, where PCR is slightly ahead. The honest conclusion is that, on these data, \textbf{PLS and PCR predict about equally well, and PLS is more parsimonious.} This matches the textbook (ISLR, Section 6.3.2): using $y$ reduces the bias, but it can increase the variance, so in practice PLS often does no better than PCR. As benchmarks, ridge regression and the lasso (ISLR, Section 6.2), tuned by the same grouped cross-validation, reach a test $R^2$ of 0.65, between PCR and PLS; the lasso keeps 19 of the 100 predictors.
+
+
+
+\section{PCR vs PLS vs OLS}
+\para{Each method wins on its own criterion} (Figure~3, whole sample, in-sample fit). For every $k$, the PCR components capture slightly more of the variance of the predictors: that is what they maximise. But the PLS components explain much more of crime: with a single component, 53\% of its variance against 39\% for PCR (44\% against 35\% in cross-validation, Section 5). This does not make the first PLS component the best possible single variable: ``\% of kids with two parents'' alone has a correlation of $-0.738$ with crime, slightly more than the first PLS component (0.73); PLS trades a little correlation for a component that also carries 24\% of the variation of the predictors. Figure~4 shows the first two components of each method: the two pictures look alike (the same blocks of variables: income and poverty on one side, family structure on the other), but the arrow of $y$ is longer for PLS along component 1 (correlation 0.73, against 0.63 for PCR), while the PLS components capture a little less of the variance of $X$. On the whole sample, PLS explains 65\% of the variance of crime with 4 components, a level PCR only reaches with about 30. Out of sample, however, the gap disappears: cross-validation selects $k = 8$ for PCR, with the same accuracy as PLS with $k = 4$.
+
+\begin{figure}[h]
+\centering\includegraphics[width=0.82\textwidth]{fig3.png}
+\caption{Whole sample, in-sample fit. (a) Share of the variance of the 100 predictors captured by the first $k$ components. (b) Share of the variance of crime explained by the model with $k$ components.}
+\end{figure}
+
+\begin{figure}[h]
+\centering\includegraphics[width=0.84\textwidth]{fig4.png}
+\caption{Correlation circles of the first two components (whole sample). Each dot is a predictor, placed at its correlation with component 1 ($x$-axis) and component 2 ($y$-axis); the red arrow is the response $y$. $y$ is not used to build the PCR components, but it is used to build the PLS components.}
+\end{figure}
+
+\para{Coefficients} (Table~2, whole sample). The main practical gain over OLS is \textbf{stable coefficients}. The OLS coefficients range from $-0.13$ to $+0.11$, and 15 predictors clearly related to crime ($|\text{correlation}| > 0.3$) get an OLS coefficient of the \emph{opposite} sign. For example, the \% of divorced people has a correlation of $+0.55$ with crime but an OLS coefficient of $-0.096$, while its near-duplicates (\% of divorced men, \% of divorced women) get positive coefficients: OLS splits the same information between collinear variables in an arbitrary way (the \emph{cars2004} phenomenon of the slides, slide 21, here on real data). PCR and PLS have only 4 sign reversals each, coefficients between $-0.016$ and $+0.018$ for PCR and between $-0.021$ and $+0.025$ for PLS, and very similar coefficients: the strongest positive associations are with the \% of children born to never-married parents and the \% of Black residents, the strongest negative ones with the \% of children in two-parent families and the \% of White residents. These are associations between communities, not effects of individual characteristics: the racial composition of a community is itself strongly correlated with its income, family structure and segregation, and the model cannot separate these factors. Reading them as statements about individuals would be an ecological fallacy.
+
+\begin{table}[H]
+\centering\small
+\caption{Coefficients of the three models (standardized predictors, whole sample) for the 12 predictors most correlated with crime, sorted by $|$correlation with $y|$. Bold: OLS coefficient of the opposite sign to the correlation.}
+\begin{tabular}{lrrrr}
+\toprule
+Predictor & Correlation with $y$ & PCR ($k=8$) & PLS ($k=4$) & OLS\\
+\midrule
+\% of kids with two parents & $-0.738$ & $-0.014$ & $-0.016$ & $-0.067$\\
+\rowcolor{rowgray}\% of kids born to never-married parents & $+0.738$ & $+0.016$ & $+0.021$ & $+0.027$\\
+\% of families with two parents & $-0.707$ & $-0.013$ & $-0.014$ & \textbf{+0.004}\\
+\rowcolor{rowgray}\% White residents & $-0.685$ & $-0.016$ & $-0.021$ & $-0.012$\\
+\% of young kids with two parents & $-0.666$ & $-0.012$ & $-0.013$ & $-0.007$\\
+\rowcolor{rowgray}\% of teenagers with two parents & $-0.662$ & $-0.013$ & $-0.014$ & $-0.000$\\
+\% Black residents & $+0.631$ & $+0.018$ & $+0.025$ & $+0.051$\\
+\rowcolor{rowgray}\% of households with investment income & $-0.576$ & $-0.008$ & $-0.009$ & $-0.032$\\
+\% of households with public assistance & $+0.575$ & $+0.008$ & $+0.007$ & $+0.001$\\
+\rowcolor{rowgray}\% of divorced women & $+0.556$ & $+0.012$ & $+0.010$ & $+0.024$\\
+\% of divorced people & $+0.553$ & $+0.012$ & $+0.010$ & \textbf{−0.096}\\
+\rowcolor{rowgray}\% of people in owner-occupied housing & $-0.525$ & $-0.005$ & $-0.003$ & $-0.132$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\begin{table}[H]
+\centering\small
+\caption{PCR, PLS and OLS side by side, with ridge and lasso as benchmarks.}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.1cm}*{5}{>{\raggedright\arraybackslash}p{2.3cm}}}
+\toprule
+ & OLS & PCR & PLS & Ridge & Lasso\\
+\midrule
+Uses & the 100 predictors & $k$ components built from $X$ only & $k$ components built from $X$ and $y$ & the 100 predictors, all shrunk & the 100 predictors, some set to 0\\
+\rowcolor{rowgray}Each component maximises & --- & its variance & its covariance with $y$ & --- & ---\\
+Our data: tuning by CV & --- & $k = 8$ & $k = 4$ & penalty & penalty (19 predictors kept)\\
+\rowcolor{rowgray}Our data: test $R^2$ & 0.59 & 0.63 & 0.66 & 0.65 & 0.65\\
+Our data: sign reversals & 15 & 4 & 4 & 12 & 0 (32 set to 0)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusion and limits}
+PCR and PLS both replace many correlated predictors by a few components; \textbf{PCR builds them by looking only at the predictors, PLS by also looking at the response}. On our data, PLS therefore needs fewer components (4 against 8) and its first components are much more related to crime. Both predict better than OLS on our test states and give stable, interpretable coefficients; PLS is the most parsimonious, but it does not clearly predict better than PCR.
+
+\textbf{Limits.}
+\begin{itemize}
+\item \textbf{PCR ignores $\boldsymbol{y}$:} its first components follow the main variations of the predictors, which may have little to do with $y$; it then needs more components (8 here, Section 5), or misses information lying in directions where the predictors vary little.
+\item \textbf{PLS follows $\boldsymbol{y}$, at the risk of over-fitting:} its components partly follow the noise of the training data, so its predictions have more variance; this is why it does not clearly beat PCR (ISLR, 6.3.2).
+\item \textbf{PLS components are harder to interpret:} they depend on the response and are built on what remains after deflation, whereas PCR components are simply the main axes of the predictors.
+\item \textbf{No variable selection in either method:} every component mixes the 100 predictors; the coefficients are stable but biased, without simple standard errors or tests. The lasso, which does select variables, keeps 19 predictors and predicts about as well (Section 5).
+\item \textbf{Fragile choice of $\boldsymbol{k}$:} the CV curves are flat near their minimum (Figure~2), so other folds or another test sample could change $k$ and reverse the small gap between PCR and PLS.
+\item \textbf{A single test split:} our test results rest on one split of 10 states, 70\% of whose communities are in California and New Jersey. Repeating the split many times (nested cross-validation) would give a more realistic estimate of the test MSE and $R^2$, but it only measures how well the method generalises: it does not give a model to predict new communities, for which a single final fit is still needed.
+\item \textbf{Linear methods only}, and the coefficients are associations between communities, not causal effects and not statements about individuals (ecological fallacy).
+\end{itemize}
+
+\newpage
+\section*{\color{navy}References}
+{\small
+G. James, D. Witten, T. Hastie, R. Tibshirani, \emph{An Introduction to Statistical Learning}, Sections 6.2 and 6.3.1--6.3.2.\\
+G. Sanchez, \emph{Partial Least Squares Regression}, slides (CC BY-SA 4.0).\\
+S. Hué, \emph{Automatic Model Selection Methods}, AMSE, Chapter 1 (PCA) and Chapter 2 (PCR).\\
+M. Redmond, A. Baveja (2002), A data-driven software tool for enabling cooperative information sharing among police departments, \emph{European Journal of Operational Research}; UCI Machine Learning Repository, \emph{Communities and Crime} (CC BY 4.0).\par}
+
+\end{document}
