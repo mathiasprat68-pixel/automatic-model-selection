@@ -9,15 +9,14 @@ Both methods replace the 100 predictors by a few components and regress the resp
 scikit-learn is only used to check the results.
 
 The methods and the results are explained in the report, [`rapport_PLS_vs_PCR.pdf`](rapport_PLS_vs_PCR.pdf);
-the notebook contains the code, and `extra_analyses.py` reproduces the additional numbers of the revised report.
+the notebook contains all the code behind it.
 
 ## Contents
 
 | File | Description |
 |---|---|
 | `rapport_PLS_vs_PCR.pdf` | The report (5 pages + references): the methods, the protocol, the results and the comparison of PCR, PLS and OLS, with ridge and lasso as benchmarks |
-| `02_pcr_vs_pls_communities_crime_EN.ipynb` | The notebook: data cleaning, PCA, PCR and PLS for every number of components, choice of *k* by cross-validation, comparison with OLS on a test sample, coefficients |
-| `extra_analyses.py` | Additional numbers of the report: best single predictor vs first PLS component, the principal components most related to crime (why PCR needs 8 components), ridge and lasso benchmarks |
+| `02_pcr_vs_pls_communities_crime_EN.ipynb` | The notebook: data cleaning, PCA, PCR and PLS for every number of components, choice of *k* by cross-validation, comparison with OLS on a test sample, why PCR needs 8 components, ridge and lasso benchmarks, coefficients and sign reversals |
 | `report/` | LaTeX source of the report (`report.tex`) and its figures |
 | `datas/communities.data` | The data (UCI *Communities and Crime*) |
 | `datas/communities.names` | Description of the data set and column names |
@@ -57,11 +56,7 @@ uv sync
 ```
 
 Then open `02_pcr_vs_pls_communities_crime_EN.ipynb` with the `.venv` kernel (VS Code or Jupyter) and run all cells
-from the root of the repository. The additional analyses run from the root as well:
-
-```bash
-uv run python extra_analyses.py
-```
+from the root of the repository.
 
 To rebuild the report from its source: `cd report && xelatex report.tex` (needs the TeX Gyre Termes font).
 
